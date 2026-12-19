@@ -1,10 +1,6 @@
-![House Price Prediction project cover](docs/assets/cover.svg)
-
 # House Price Prediction
 
-![scikit-learn, FastAPI, React and TypeScript](docs/assets/stack.svg)
-
-Estimate a property's price from its location, floor area, furnishing, parking and other listing details. The project connects a training notebook to an interactive form through an API that validates the model inputs.
+A React and TypeScript client collects eleven property attributes. FastAPI validates them and passes one row to a fitted scikit-learn pipeline. The [training notebook](house_price_prediction_done.ipynb) compares three regressors on the same holdout.
 
 [How an estimate is made](#how-an-estimate-is-made) · [Run locally](#run-locally) · [Verify the integration](#verify-the-integration) · [From raw listings to model inputs](#from-raw-listings-to-model-inputs) · [Model comparison](#model-comparison) · [Request contract](#request-contract) · [Training and scope](#training-and-scope)
 
@@ -51,8 +47,8 @@ Open the URL printed by Vite. The client defaults to `http://127.0.0.1:8000`. Se
 
 ## Verify the integration
 
-- Visit [GET /health](http://127.0.0.1:8000/health) and inspect [the interactive schema](http://127.0.0.1:8000/docs).
-- Choose a supported location, fill in the form and submit it. See the [result view](screenshots/prediction.png).
+- Check `http://127.0.0.1:8000/health` for `{"status":"ok"}` and open `/docs` on the same server to inspect the schema.
+- Choose a supported location, fill in the form and submit it. Confirm that the client formats the returned `predicted_price` in rupees.
 - From `backend` run `python -m pytest` to exercise the API tests.
 
 ## From raw listings to model inputs
@@ -80,6 +76,10 @@ After cleaning, the saved split has 16,000 training rows and 4,000 test rows wit
 | Gradient boosting, 100 stages, depth 3 | 2,732,632 | 4,575,338 | 0.829056 |
 | Random forest, 100 trees, depth 12 | 1,457,309 | 3,571,682 | 0.895827 |
 
+![Random forest estimates versus observed prices in lakhs](docs/assets/holdout.png)
+
+*The dashed diagonal represents an exact estimate. Points below it are underestimates. Several of the most expensive properties have large residuals.*
+
 The notebook selected the forest by test R². Its separate five-fold check over the full feature matrix reports mean R² **0.9035** with standard deviation **0.0115**. Since the holdout informed model selection, reserve new listings for a final independent estimate. These saved figures have not been recomputed against the deployed pickle.
 
 ## Request contract
@@ -101,10 +101,7 @@ response.raise_for_status()
 print(response.json()["predicted_price"])
 ```
 
-| Form before entry | Estimate returned |
-| --- | --- |
-| ![Empty property inputs grouped by listing details and measurements](screenshots/home.png) | ![Result panel showing the estimated price in rupees and lakhs](screenshots/prediction.png) |
-| The client checks API health separately. | This archived UI capture uses its own form values, independent of the example above. |
+The web client formats the response for display. Use the numeric `predicted_price` field for calculations. For exact input constraints see the [API guide](backend/README.md#input-constraints).
 
 If a request fails, distinguish an unsupported city (400) from a missing or invalid field (422). Check [the client service](frontend/src/services/api.ts) for URL configuration and error translation. [Backend tests](backend/tests) cover successful requests, missing fields, negative area, enum validation and unknown locations.
 

@@ -1,109 +1,40 @@
-# House Price Prediction — Frontend
+# House Price Prediction web client
 
-A single-page React application that collects property details, sends
-them to an existing FastAPI backend, and displays the predicted house
-price. Built as the client for an ITI Machine Learning graduation
-project.
+[Project overview](../README.md) · [FastAPI setup](../backend/README.md) · [Request schema](../backend/schemas.py)
 
-This project **only** implements the frontend. It talks to a backend
-that must already be running separately — it does not include, modify,
-or replace any backend code.
+This React 19 and TypeScript client was built for an ITI machine learning graduation project. It collects eleven property details, submits them to the local prediction service and displays the returned estimate in rupees.
 
-## Technologies
+![Property entry form with location, listing details and numeric measurements](../screenshots/filled-form.png)
 
-- React 18 + TypeScript
-- Vite
-- Axios
-- Plain CSS with CSS Modules (no UI framework)
+*The form separates categorical choices from measurements. Location values must match the backend vocabulary.*
 
-## Project Structure
+## Run locally
 
-```
-frontend/
-├── index.html
-├── package.json
-├── vite.config.ts
-├── tsconfig.json
-├── .env.example
-├── public/
-│   └── favicon.svg
-└── src/
-    ├── main.tsx                  # Application entry point
-    ├── App.tsx                    # Page layout and top-level state
-    ├── App.module.css
-    ├── components/
-    │   ├── Layout/                # Header, Footer
-    │   ├── PredictionForm/        # Form + SelectField/NumberField
-    │   ├── PredictionResult/      # Result card
-    │   ├── ErrorBanner/           # Error messaging
-    │   ├── Toast/                 # Success notification
-    │   └── LoadingSpinner/
-    ├── services/
-    │   └── api.ts                 # Axios instance + backend calls
-    ├── hooks/
-    │   ├── usePrediction.ts       # Predict request lifecycle
-    │   └── useBackendHealth.ts    # /health polling for the status pill
-    ├── constants/
-    │   └── formOptions.ts         # Location + enum options (mirrors backend)
-    ├── utils/
-    │   ├── validation.ts          # Client-side field validation
-    │   └── formatCurrency.ts      # ₹ formatting helpers
-    ├── types/
-    │   └── index.ts               # Types mirroring the backend schema
-    └── styles/
-        ├── variables.css          # Design tokens
-        └── global.css
-```
-
-## Installation
-
-Requires Node.js 18+.
+Start the backend first. From the repository root, use a current Node.js LTS installation with npm.
 
 ```bash
-npm install
-```
-
-## Configuring the Backend URL
-
-The backend base URL is read from an environment variable at build
-time. Copy the example file and adjust it if your backend runs
-somewhere other than `http://127.0.0.1:8000`:
-
-```bash
-cp .env.example .env
-```
-
-```
-VITE_API_BASE_URL=http://127.0.0.1:8000
-```
-
-## Running the Application
-
-Start the FastAPI backend first (see the backend's own README), then:
-
-```bash
+cd frontend
+npm ci
 npm run dev
 ```
 
-The app will be available at `http://localhost:5173`.
+Open the address printed by Vite. The API base URL defaults to `http://127.0.0.1:8000`. For another local endpoint, set `VITE_API_BASE_URL` in `frontend/.env.local` and restart Vite. Keep secrets out of client configuration.
 
-## Building for Production
+## Follow a submission
+
+1. [useBackendHealth](src/hooks/useBackendHealth.ts) requests `GET /health` when the component mounts. The header reflects that check. Reload after restarting an offline API.
+2. The form draws options from [formOptions.ts](src/constants/formOptions.ts). If a supported city is missing, compare the client list with [locations.json](../backend/locations.json).
+3. [usePrediction](src/hooks/usePrediction.ts) clears the previous error, sets the loading state and submits a typed request through [the Axios client](src/services/api.ts).
+4. A successful response supplies `predicted_price`. On failure the hook clears the previous result and exposes a normalized error. The client timeout is 15 seconds.
+
+## Verify a change
+
+From `frontend/` run the following checks.
 
 ```bash
+npm run lint
 npm run build
 npm run preview
 ```
 
-## Notes on Backend Integration
-
-- The request body sent to `POST /predict` matches the backend's
-  `HouseFeatures` schema exactly: `location`, `area_sqft`,
-  `Transaction`, `Furnishing`, `facing`, `Ownership`, `Bathroom`,
-  `Balcony`, `car_parking_count`, `current_floor`, `total_floors`.
-- Dropdown options (locations, transaction types, furnishing status,
-  facing directions, ownership types) mirror `locations.json` and the
-  categories the backend's model was trained on. If the backend's
-  accepted values ever change, update `src/constants/formOptions.ts`
-  to match.
-- The header's status pill calls `GET /health` once on load to show
-  whether the backend is reachable.
+The build runs TypeScript before Vite bundles the app. Preview serves the compiled client and still needs the API. Check a valid listing, a rejected input and an unavailable backend. If a request fails, compare the submitted keys against [the backend contract](../backend/README.md#input-constraints), including upper- and lowercase field names.
